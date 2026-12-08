@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>登录 · 密码保险箱</title>
+  <link rel="stylesheet" href="/static/vendor/pico.min.css">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-page="login">
+  <main class="auth-shell">
+    <section class="auth-card">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">🔐</span>
+        <span>密码保险箱</span>
+      </div>
+      <p class="auth-sub">自托管 · AES-256-GCM 加密 · 数据由你掌控</p>
+
+      <div class="tabs" role="tablist" aria-label="登录或注册">
+        <button type="button" class="tab active" data-auth-tab="login" role="tab">登录</button>
+        <button type="button" class="tab" id="register-tab" data-auth-tab="register" role="tab">注册</button>
+      </div>
+
+      <form id="login-form" class="auth-form">
+        <label>用户名
+          <input name="username" type="text" autocomplete="username" required maxlength="64" placeholder="your-name">
+        </label>
+        <label>登录密码
+          <input name="password" type="password" autocomplete="current-password" required maxlength="72">
+        </label>
+        <label class="checkbox">
+          <input name="remember" type="checkbox">
+          <span>记住我（7 天内免登录与免主密码）</span>
+        </label>
+        <button type="submit" class="primary">登录</button>
+      </form>
+
+      <form id="register-form" class="auth-form hidden" autocomplete="off">
+        <label>用户名
+          <input name="username" type="text" autocomplete="username" required minlength="3" maxlength="64"
+                 pattern="[A-Za-z0-9_.-]{3,64}" placeholder="3-64 位字母、数字、_ . -">
+        </label>
+        <label>登录密码
+          <input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="72"
+                 placeholder="至少 8 位">
+        </label>
+        <label>确认登录密码
+          <input name="password_confirm" type="password" autocomplete="new-password" required minlength="8" maxlength="72">
+        </label>
+        <label>主密码（加密密钥）
+          <input name="master_password" type="password" autocomplete="new-password" required minlength="8" maxlength="128"
+                 placeholder="至少 8 位，建议更长">
+        </label>
+        <label>确认主密码
+          <input name="master_password_confirm" type="password" autocomplete="new-password" required minlength="8" maxlength="128">
+        </label>
+        <p class="hint warning">主密码仅在服务端用于派生加密密钥，不会写入数据库或日志。忘记主密码将无法恢复数据。</p>
+        <button type="submit" class="primary">创建账号</button>
+      </form>
+
+      <p id="auth-error" class="form-error hidden" role="alert"></p>
+    </section>
+  </main>
+  <noscript><p class="noscript-note">需要启用 JavaScript 才能使用密码保险箱。</p></noscript>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

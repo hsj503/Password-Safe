@@ -1,0 +1,42 @@
+sequenceDiagram
+    participant C as Client
+    participant N as Nginx
+    participant U as Uvicorn/FastAPI
+    participant L as login router
+    participant D as deps.client_ip
+    participant R as Redis(ratelimit)
+    participant DB as PostgreSQL
+
+    C->>N: POST /api/auth/login (XFF:1.2.3.4, X-Real-IP:5.6.7.8)
+    N->>N: proxy_set_header X-Forwarded-For $remote_addr
+    N->>N: proxy_set_header X-Real-IP $remote_addr
+    N->>U: 转发(头被覆盖为真实 IP)
+    U->>L: login(payload, request)
+    L->>D: client_ip(request)
+    D->>D: 优先 X-Real-IP → XFF 最后一跳 → client.host
+    D-->>L: 真实 IP
+    L->>R: check_login_allowed(ip, username)
+    alt 已达阈值
+        R-->>L: 429 + Retry-After
+        L-->>C: 429(伪造头无法绕过)
+    else 允许
+        L->>DB: select User where username
+        alt 用户不存在
+            L->>L: verify_password(pwd, DUMMY_HASH) in threadpool
+            L->>R: record_login_failure(ip, username)
+            L->>DB: commit_audit(login_failed, user_id=null)
+            L-->>C: 401(与真实用户同耗时)
+        else 用户存在
+            L->>L: verify_password(pwd, user.password_hash) in threadpool
+            alt 密码错误
+                L->>R: record_login_failure(ip, username)
+                L->>DB: commit_audit(login_failed)
+                L-->>C: 401
+            else 成功
+                L->>R: clear_login_failures(ip, username)
+                L->>DB: 建 Session(absolute_expires_at 固化) + add_audit + commit
+                L->>R: SET vault:key:<jti> TTL(unlock)
+                L-->>C: 200 + Cookie
+            end
+        end
+    end

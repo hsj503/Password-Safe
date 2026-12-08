@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>解锁 · 密码保险箱</title>
+  <link rel="stylesheet" href="/static/vendor/pico.min.css">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-page="unlock">
+  <main class="auth-shell">
+    <section class="auth-card">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">🔐</span>
+        <span>密码保险箱</span>
+      </div>
+      <p class="auth-sub">已登录为 <strong id="unlock-username">…</strong></p>
+
+      <p id="unlock-remember-note" class="remember-note hidden">
+        已开启「记住我」：本会话在有效期内无需再次输入主密码。
+      </p>
+
+      <form id="unlock-form" class="auth-form">
+        <label>主密码
+          <input name="master_password" type="password" autocomplete="current-password" required
+                 maxlength="128" autofocus placeholder="输入主密码解锁数据">
+        </label>
+        <button type="submit" class="primary">解锁保险箱</button>
+      </form>
+
+      <p id="unlock-error" class="form-error hidden" role="alert"></p>
+
+      <div class="auth-footer">
+        <a href="#" id="unlock-logout">退出登录</a>
+      </div>
+    </section>
+  </main>
+  <noscript><p class="noscript-note">需要启用 JavaScript 才能使用密码保险箱。</p></noscript>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

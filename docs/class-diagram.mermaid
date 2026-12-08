@@ -1,0 +1,165 @@
+classDiagram
+    class Settings {
+        +str secret_key
+        +str db_url
+        +str redis_url
+        +int access_token_expire_minutes
+        +int remember_me_days
+        +int max_failed_logins
+        +int absolute_session_hours
+        +int absolute_remember_session_hours
+        +int stepup_window_minutes
+        +int audit_retention_days
+        +int reencrypt_batch_size
+        +int max_import_bytes
+        +str forwarded_allow_ips
+        +int unlock_ttl_seconds
+        +int remember_ttl_seconds
+    }
+
+    class User {
+        +int id
+        +str username
+        +str password_hash
+        +bytes master_verify
+        +bytes master_salt
+        +bool is_admin
+        +datetime created_at
+        +int failed_logins (deprecated)
+        +datetime locked_until (deprecated)
+    }
+
+    class Entry {
+        +int id
+        +int user_id
+        +bytes title_enc
+        +bytes user_enc
+        +bytes pass_enc
+        +bytes url_enc
+        +bytes notes_enc
+        +bytes tag_enc
+        +str fingerprint
+        +str idx_title
+        +str idx_user
+        +str idx_url
+        +str idx_tags
+        +datetime created_at
+        +datetime updated_at
+    }
+
+    class Session {
+        +str token
+        +int user_id
+        +bytes key_wrap
+        +bool remember
+        +datetime absolute_expires_at
+        +datetime step_up_until
+        +datetime created_at
+        +datetime expires_at
+        +datetime last_seen_at
+    }
+
+    class AuditLog {
+        +int id
+        +int user_id
+        +str action
+        +str ip
+        +datetime created_at
+    }
+
+    class BackupPayload {
+        +str format
+        +int version
+        +str data
+        +int offset
+        +int limit
+        +str mode
+    }
+
+    class AuditLogResponse {
+        +int id
+        +int user_id
+        +str action
+        +str ip
+        +datetime created_at
+    }
+
+    class Deps {
+        +client_ip(request) str
+        +add_audit(db, user_id, action, ip) void
+        +commit_audit(db, user_id, action, ip) void
+        +require_admin(auth) User
+        +require_stepup(auth) void
+        +get_auth(request, response, db, redis) AuthContext
+        +get_key(auth, redis) bytes
+        +enforce_absolute_session(auth, db, redis) void
+    }
+
+    class Ratelimit {
+        +check_login_allowed(redis, ip, username) void
+        +record_login_failure(redis, ip, username) int
+        +clear_login_failures(redis, ip, username) void
+        +check_unlock_allowed(redis, user_id) void
+    }
+
+    class CryptoService {
+        +derive_key(master, salt, iters) bytes
+        +encrypt_text(key, text) bytes
+        +decrypt_text(key, blob) str
+        +entry_fingerprint(fields) str
+        +blind_index_key() bytes
+        +hmac_index(value) str
+    }
+
+    class DatabaseFactory {
+        +build_engine_and_sessionmaker(url) tuple
+        +get_db() AsyncSession
+    }
+
+    class RedisFactory {
+        +build_redis(url, fake) Redis
+        +get_redis() Redis
+    }
+
+    class AuthRouter {
+        +register()
+        +login()
+        +unlock()
+        +me()
+        +verify_stepup()
+    }
+    class EntriesRouter {
+        +list_entries(page, size, q, tag)
+        +create_entry()
+        +update_entry()
+    }
+    class ToolsRouter {
+        +export_backup()
+        +import_backup(offset, limit, mode)
+        +change_master_password()
+        +progress(job_id)
+    }
+    class AdminRouter {
+        +query_audit(from, to, user_id, action, ip, page, size) AuditPage
+    }
+
+    User "1" -- "*" Entry : owns
+    User "1" -- "*" Session : has
+    User "1" -- "*" AuditLog : generates
+    AuthContext --> User
+    AuthContext --> Session
+    Deps --> AuditLog : writes
+    Deps --> Session : validates
+    Ratelimit --> Redis : counts
+    CryptoService --> Entry : encrypt/fingerprint/index
+    DatabaseFactory --> User : sessions
+    RedisFactory --> Ratelimit : backend
+    AuthRouter --> Deps
+    AuthRouter --> Ratelimit
+    AuthRouter --> CryptoService
+    EntriesRouter --> Deps
+    EntriesRouter --> CryptoService
+    ToolsRouter --> Deps
+    ToolsRouter --> CryptoService
+    AdminRouter --> Deps
+    AdminRouter --> AuditLog : queries

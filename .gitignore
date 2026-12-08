@@ -1,0 +1,33 @@
+# 环境变量与密钥
+.env
+.env.*
+!.env.example
+
+# 证书
+certbot/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+
+# 本地工作区数据
+.workbuddy/
+
+# 数据与备份
+*.sql.gz
+*.db
+*.sqlite3
+vault-backup-*.json
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

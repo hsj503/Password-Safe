@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>密码保险箱</title>
+  <link rel="stylesheet" href="/static/vendor/pico.min.css">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-page="vault">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">🔐</span>
+      <span>密码保险箱</span>
+    </div>
+    <div class="topbar-actions">
+      <span id="idle-timer" class="idle-timer" title="无操作自动锁定倒计时"></span>
+      <button type="button" id="lock-btn" class="secondary outline">锁定</button>
+      <button type="button" id="logout-btn" class="secondary outline">退出</button>
+    </div>
+  </header>
+
+  <main class="vault-main">
+    <section class="toolbar" aria-label="工具栏">
+      <input id="search" type="search" placeholder="搜索标题 / 用户名 / 网址 / 标签…" autocomplete="off">
+      <select id="tag-filter" aria-label="按标签筛选">
+        <option value="">全部标签</option>
+      </select>
+      <button type="button" id="new-entry-btn" class="primary">+ 新增</button>
+      <button type="button" id="generator-btn" class="secondary">生成密码</button>
+      <div class="menu">
+        <button type="button" id="more-btn" class="secondary">更多 ▾</button>
+        <div id="more-menu" class="menu-panel hidden">
+          <button type="button" id="export-btn">导出加密备份</button>
+          <label class="import-mode" for="import-mode">导入模式</label>
+          <select id="import-mode" aria-label="导入模式">
+            <option value="dedupe">去重（默认）</option>
+            <option value="overwrite">覆盖</option>
+            <option value="append">追加</option>
+          </select>
+          <button type="button" id="import-btn">导入备份</button>
+          <button type="button" id="change-master-btn">修改主密码</button>
+        </div>
+        <input type="file" id="import-file" accept="application/json,.json" hidden>
+      </div>
+    </section>
+
+    <section id="entries" class="entry-grid" aria-live="polite"></section>
+    <p id="empty-state" class="empty-state hidden">还没有密码条目，点击「新增」开始。</p>
+    <div class="load-more-row">
+      <button type="button" id="load-more" class="secondary hidden">加载更多</button>
+    </div>
+  </main>
+
+  <!-- 新增 / 编辑条目 -->
+  <dialog id="entry-dialog">
+    <article>
+      <header class="dialog-head">
+        <h2 id="entry-dialog-title">新增密码</h2>
+        <button type="button" class="icon-btn" data-close-dialog="entry-dialog" aria-label="关闭">✕</button>
+      </header>
+      <form id="entry-form">
+        <input type="hidden" name="id">
+        <div class="field">
+          <label for="entry-title">标题 *</label>
+          <input id="entry-title" name="title" type="text" required maxlength="200" placeholder="例如 GitHub">
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="entry-username">用户名</label>
+            <input id="entry-username" name="username" type="text" maxlength="200" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="entry-url">网址</label>
+            <input id="entry-url" name="url" type="text" maxlength="500" placeholder="https://…">
+          </div>
+        </div>
+        <div class="field">
+          <label for="entry-password">密码 *</label>
+          <div class="pw-input-row">
+            <input id="entry-password" name="password" type="password" maxlength="512" autocomplete="new-password">
+            <button type="button" id="entry-toggle-pw" class="secondary">显示</button>
+            <button type="button" id="entry-gen-pw" class="secondary">生成</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="entry-tags">标签</label>
+          <input id="entry-tags" name="tags" type="text" maxlength="300" placeholder="dev, work（逗号分隔）">
+        </div>
+        <div class="field">
+          <label for="entry-notes">备注</label>
+          <textarea id="entry-notes" name="notes" rows="3" maxlength="5000"></textarea>
+        </div>
+        <p id="entry-error" class="form-error hidden" role="alert"></p>
+        <footer class="dialog-actions">
+          <button type="button" class="secondary" data-close-dialog="entry-dialog">取消</button>
+          <button type="submit" class="primary">保存</button>
+        </footer>
+      </form>
+    </article>
+  </dialog>
+
+  <!-- 密码生成器 -->
+  <dialog id="generator-dialog">
+    <article>
+      <header class="dialog-head">
+        <h2>密码生成器</h2>
+        <button type="button" class="icon-btn" data-close-dialog="generator-dialog" aria-label="关闭">✕</button>
+      </header>
+      <form id="generator-form">
+        <div class="field">
+          <label for="gen-length">长度</label>
+          <div class="range-row">
+            <input id="gen-length" type="range" min="8" max="64" value="16">
+            <output id="gen-length-value" for="gen-length">16</output>
+          </div>
+        </div>
+        <div class="check-grid">
+          <label><input id="gen-upper" type="checkbox" checked> 大写 A-Z</label>
+          <label><input id="gen-lower" type="checkbox" checked> 小写 a-z</label>
+          <label><input id="gen-digit" type="checkbox" checked> 数字 0-9</label>
+          <label><input id="gen-symbol" type="checkbox" checked> 符号 !@#$</label>
+        </div>
+        <div class="generator-output">
+          <input id="gen-output" type="password" readonly value="" aria-label="生成的密码">
+          <button type="button" id="gen-toggle" class="secondary">显示</button>
+        </div>
+        <p id="gen-error" class="form-error hidden" role="alert"></p>
+        <footer class="dialog-actions">
+          <button type="button" id="gen-refresh" class="secondary">重新生成</button>
+          <button type="button" id="gen-copy" class="secondary">复制</button>
+          <button type="button" id="gen-apply" class="primary hidden">使用此密码</button>
+          <button type="button" class="secondary" data-close-dialog="generator-dialog">关闭</button>
+        </footer>
+      </form>
+    </article>
+  </dialog>
+
+  <!-- 敏感操作 step-up -->
+  <dialog id="stepup-dialog">
+    <article>
+      <header class="dialog-head">
+        <h2>重新验证主密码</h2>
+        <button type="button" class="icon-btn" data-close-dialog="stepup-dialog" aria-label="关闭">✕</button>
+      </header>
+      <form id="stepup-form">
+        <p class="hint">导出与修改主密码是敏感操作，请在 5 分钟窗口内重新输入主密码。</p>
+        <div class="field">
+          <label for="stepup-master">主密码</label>
+          <input id="stepup-master" name="master_password" type="password" required maxlength="128"
+                 autocomplete="current-password">
+        </div>
+        <p id="stepup-error" class="form-error hidden" role="alert"></p>
+        <footer class="dialog-actions">
+          <button type="button" class="secondary" data-close-dialog="stepup-dialog">取消</button>
+          <button type="submit" class="primary">验证并继续</button>
+        </footer>
+      </form>
+    </article>
+  </dialog>
+
+  <!-- 修改主密码 -->
+  <dialog id="change-master-dialog">
+    <article>
+      <header class="dialog-head">
+        <h2>修改主密码</h2>
+        <button type="button" class="icon-btn" data-close-dialog="change-master-dialog" aria-label="关闭">✕</button>
+      </header>
+      <form id="change-master-form">
+        <div class="field">
+          <label for="current-master">当前主密码</label>
+          <input id="current-master" name="current_master_password" type="password" required maxlength="128"
+                 autocomplete="current-password">
+        </div>
+        <div class="field">
+          <label for="new-master">新主密码</label>
+          <input id="new-master" name="new_master_password" type="password" required minlength="8" maxlength="128"
+                 autocomplete="new-password" placeholder="至少 8 位">
+        </div>
+        <div class="field">
+          <label for="new-master-confirm">确认新主密码</label>
+          <input id="new-master-confirm" name="new_master_password_confirm" type="password" required minlength="8"
+                 maxlength="128" autocomplete="new-password">
+        </div>
+        <p class="hint warning">修改后所有条目会分批重新加密，其他设备的会话将失效。此前导出的旧备份将无法再导入，请重新导出。</p>
+        <div id="change-master-progress" class="progress-block hidden">
+          <progress id="change-master-progress-bar" max="100" value="0"></progress>
+          <span id="change-master-progress-text">准备中…</span>
+        </div>
+        <p id="change-master-error" class="form-error hidden" role="alert"></p>
+        <footer class="dialog-actions">
+          <button type="button" class="secondary" data-close-dialog="change-master-dialog">取消</button>
+          <button type="submit" class="primary">确认修改</button>
+        </footer>
+      </form>
+    </article>
+  </dialog>
+
+  <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+  <noscript><p class="noscript-note">需要启用 JavaScript 才能使用密码保险箱。</p></noscript>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
