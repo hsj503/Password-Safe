@@ -111,8 +111,8 @@ def test_session_key_ttl_capped_by_absolute_expiry() -> None:
 
 
 def test_absolute_expiry_uses_configured_hours() -> None:
-    assert absolute_expiry(False) - datetime.now(timezone.utc) < timedelta(hours=settings.absolute_session_hours)
-    assert absolute_expiry(True) - datetime.now(timezone.utc) < timedelta(hours=settings.absolute_remember_session_hours)
+    assert absolute_expiry(False) - datetime.now(timezone.utc) <= timedelta(hours=settings.absolute_session_hours)
+    assert absolute_expiry(True) - datetime.now(timezone.utc) <= timedelta(hours=settings.absolute_remember_session_hours)
 
 
 async def test_sensitive_operations_require_stepup(admin_client: AsyncClient) -> None:

@@ -10,8 +10,8 @@ jobs:
     env:
       ENVIRONMENT: development
       SECRET_KEY: ci-only-secret-key-at-least-32-characters-long
-      DB_URL: sqlite+aiosqlite:///:memory:
-      REDIS_URL: redis://localhost:6379/0
+      DB_URL: "sqlite+aiosqlite:///:memory:"
+      REDIS_URL: "redis://localhost:6379/0"
       COOKIE_SECURE: "false"
       PBKDF2_ITERATIONS: "200000"
     steps:

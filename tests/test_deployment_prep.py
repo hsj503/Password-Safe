@@ -278,24 +278,90 @@ class TestVerifyCertbotDigest:
 
 
 class TestChecklistDoc:
-    """部署清单文档的版本指纹、1.2 节措辞与签核表覆盖。"""
+    """部署清单文档的版本证据、1.2 节措辞与签核表覆盖。
+
+    版本证据以 ``git rev-parse HEAD`` 的提交 SHA 为主，sha256sum 仅为可选补充，
+    不得反过来以文件哈希替代提交 SHA（防止文档回退到旧口径）。
+    """
 
     CHECKLIST = "docs/deployment-checklist.md"
 
-    def test_git_and_hash_fingerprint(self) -> None:
+    def _version_evidence_block(self) -> str:
+        """返回生成 deploy-version.txt 的命令块（版本证据段）。"""
         text = _read(self.CHECKLIST)
-        # 版本指纹以 sha256sum 为主，目标机保留 .git 时追加提交 SHA。
         code_blocks = re.findall(r"```(?:bash|sh)?\n(.*?)```", text, re.S)
         assert code_blocks, "清单中未找到可执行命令块"
-        fingerprint_blocks = [b for b in code_blocks if "deploy-version.txt" in b]
-        assert fingerprint_blocks, "缺少生成 deploy-version.txt 的命令块"
-        assert all("sha256sum" in b for b in fingerprint_blocks), (
-            "版本指纹未使用 sha256sum"
-        )
-        assert all("git rev-parse HEAD" in b for b in fingerprint_blocks), (
-            "版本指纹未记录 Git 提交 SHA"
-        )
+        blocks = [b for b in code_blocks if "deploy-version.txt" in b]
+        assert blocks, "缺少生成 deploy-version.txt 的命令块"
+        return blocks[0]
+
+    @staticmethod
+    def _prose(text: str) -> str:
+        """去掉所有代码块，只保留说明性正文，避免命令文本干扰措辞断言。"""
+        return re.sub(r"```(?:bash|sh)?\n.*?```", "", text, flags=re.S)
+
+    def test_git_commit_sha_is_primary_version_evidence(self) -> None:
+        """版本证据以 git 提交 SHA 为主，且不再声称项目无 Git 仓库。"""
+        text = _read(self.CHECKLIST)
         assert "无 Git 仓库" not in text, "文档仍声称项目无 Git 仓库"
+
+        block = self._version_evidence_block()
+        for cmd in (
+            "git rev-parse HEAD",
+            "git rev-parse --short HEAD",
+            "git status --short",
+            "git remote -v",
+        ):
+            assert cmd in block, f"版本证据段缺少主证据命令: {cmd}"
+
+        prose = self._prose(text)
+        assert "版本证据以 `git rev-parse HEAD` 的提交 SHA 为准" in prose, (
+            "正文未声明版本证据以 git rev-parse HEAD 提交 SHA 为准"
+        )
+        assert "GitHub Actions 的目标 commit 对应" in prose, (
+            "正文未要求版本证据与 GitHub Actions 目标 commit 对应"
+        )
+        assert "无输出即干净" in prose, "正文未说明 git status --short 无输出即干净"
+
+    def test_deploy_version_file_has_commit_short_status_remote(self) -> None:
+        """deploy-version.txt 通过 heredoc 写入 commit/short/status/remote 四行。"""
+        block = self._version_evidence_block()
+        heredoc = re.search(r"cat > deploy-version\.txt <<EOF\n(.*?)\nEOF", block, re.S)
+        assert heredoc, "deploy-version.txt 未通过 heredoc 写入"
+        payload = heredoc.group(1)
+
+        for label, cmd in (
+            ("commit:", "$(git rev-parse HEAD)"),
+            ("short:", "$(git rev-parse --short HEAD)"),
+            ("status:", "$(git status --short)"),
+            ("remote:", "$(git remote get-url origin)"),
+        ):
+            assert label in payload, f"deploy-version.txt 缺少字段: {label}"
+            assert cmd in payload, f"字段 {label} 未取值自命令: {cmd}"
+
+        text = _read(self.CHECKLIST)
+        assert "https://github.com/hsj503/Password-Safe.git" in text, (
+            "文档未标注远端来源 https://github.com/hsj503/Password-Safe.git"
+        )
+
+    def test_sha256sum_is_only_optional_supplement(self) -> None:
+        """sha256sum 仅以 >> 追加、位于“可选补充”标注之后，不得替代提交 SHA。"""
+        block = self._version_evidence_block()
+        sha_lines = [ln for ln in block.splitlines() if "sha256sum" in ln]
+        assert sha_lines, "缺少 sha256sum 可选补充命令"
+        assert all(">> deploy-version.txt" in ln for ln in sha_lines), (
+            "sha256sum 应仅以 >> 追加，不得作为主证据覆盖版本文件"
+        )
+        optional_marker = re.search(r"#\s*可选补充", block)
+        assert optional_marker, "sha256sum 未标注为可选补充"
+        assert optional_marker.start() < block.index("sha256sum"), (
+            "sha256sum 命令未置于‘可选补充’标注之后"
+        )
+
+        prose = self._prose(_read(self.CHECKLIST))
+        assert "文件哈希命令仅为可选补充，不能替代提交 SHA" in prose, (
+            "正文未声明文件哈希仅为可选补充、不能替代提交 SHA"
+        )
 
     def test_local_section_does_not_claim_env_verification(self) -> None:
         text = _read(self.CHECKLIST)

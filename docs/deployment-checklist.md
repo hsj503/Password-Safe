@@ -21,12 +21,25 @@
 
 ```bash
 cd /opt/password_vault
-sha256sum docker-compose.yml app/main.py alembic/versions/0002_hardening.py > deploy-version.txt
-git rev-parse HEAD >> deploy-version.txt 2>/dev/null || true
+
+# 主证据：本次部署的提交 SHA、工作区状态与仓库来源
+git rev-parse HEAD                             # 完整提交 SHA（版本基准）
+git rev-parse --short HEAD                     # 短 SHA，便于工单引用
+git status --short                             # 无输出即工作区干净
+git remote -v                                  # 留证仓库来源
+cat > deploy-version.txt <<EOF
+commit:  $(git rev-parse HEAD)
+short:   $(git rev-parse --short HEAD)
+status:  $(git status --short)
+remote:  $(git remote get-url origin)
+EOF
 cat deploy-version.txt
+
+# 可选补充：关键文件哈希（目标机不保留 .git 时尤其有用）
+sha256sum docker-compose.yml app/main.py alembic/versions/0002_hardening.py >> deploy-version.txt
 ```
 
-> 项目已纳入 Git（https://github.com/hsj503/Password-Safe.git）。文件哈希作为版本证据；若目标机保留 `.git`，同时记录提交 SHA（无 `.git` 时该行自动跳过）。
+> 版本证据以 `git rev-parse HEAD` 的提交 SHA 为准，并与 GitHub Actions 的目标 commit 对应。执行 `git status --short` 确认工作区干净（无输出即干净）；若有未提交改动，先查清差异再部署。仓库远端为 `https://github.com/hsj503/Password-Safe.git`（`git remote -v` 留证）。文件哈希命令仅为可选补充，不能替代提交 SHA。
 
 ---
 
