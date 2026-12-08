@@ -282,21 +282,20 @@ class TestChecklistDoc:
 
     CHECKLIST = "docs/deployment-checklist.md"
 
-    def test_no_git_rev_parse_and_has_hash_fingerprint(self) -> None:
+    def test_git_and_hash_fingerprint(self) -> None:
         text = _read(self.CHECKLIST)
-        # 版本指纹不得依赖 git rev-parse：检查可执行命令块，而非全文字符串。
-        # 文档中允许出现“若后续纳入 Git 再改用 git rev-parse HEAD”这类条件说明。
+        # 版本指纹以 sha256sum 为主，目标机保留 .git 时追加提交 SHA。
         code_blocks = re.findall(r"```(?:bash|sh)?\n(.*?)```", text, re.S)
         assert code_blocks, "清单中未找到可执行命令块"
-        assert all("git rev-parse" not in block for block in code_blocks), (
-            "无 Git 仓库，命令块中仍使用 git rev-parse 作为版本指纹"
-        )
         fingerprint_blocks = [b for b in code_blocks if "deploy-version.txt" in b]
         assert fingerprint_blocks, "缺少生成 deploy-version.txt 的命令块"
         assert all("sha256sum" in b for b in fingerprint_blocks), (
             "版本指纹未使用 sha256sum"
         )
-        assert "无 Git 仓库" in text, "缺少无 Git 仓库的说明"
+        assert all("git rev-parse HEAD" in b for b in fingerprint_blocks), (
+            "版本指纹未记录 Git 提交 SHA"
+        )
+        assert "无 Git 仓库" not in text, "文档仍声称项目无 Git 仓库"
 
     def test_local_section_does_not_claim_env_verification(self) -> None:
         text = _read(self.CHECKLIST)

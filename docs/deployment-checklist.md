@@ -22,10 +22,11 @@
 ```bash
 cd /opt/password_vault
 sha256sum docker-compose.yml app/main.py alembic/versions/0002_hardening.py > deploy-version.txt
+git rev-parse HEAD >> deploy-version.txt 2>/dev/null || true
 cat deploy-version.txt
 ```
 
-> 项目当前无 Git 仓库，以文件哈希作为版本证据；若后续纳入 Git，再改为 `git rev-parse HEAD`。
+> 项目已纳入 Git（https://github.com/hsj503/Password-Safe.git）。文件哈希作为版本证据；若目标机保留 `.git`，同时记录提交 SHA（无 `.git` 时该行自动跳过）。
 
 ---
 
